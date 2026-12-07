@@ -31,7 +31,7 @@ Jelentkező adatai:
     if (!apiKey) return res.status(500).json({ error: 'Hiányzik a GEMINI_API_KEY a Vercelen' });
 
     const domain = 'generativelanguage' + '.googleapis.com';
-    const fullUrl = 'https://' + domain + '/v1beta/models/gemini-2.0-flash:generateContent?key=' + apiKey;
+   const fullUrl = 'https://' + domain + '/v1beta/models/gemini-3.8-flash:generateContent?key=' + apiKey;
 
     const response = await fetch(fullUrl, {
       method: 'POST',
