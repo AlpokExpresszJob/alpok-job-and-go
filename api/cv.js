@@ -26,16 +26,43 @@ Jelentkező adatai:
 - Végzettség: ${edu || 'Szakmai / alapfokú végzettség'}
 - Német nyelvtudás: ${lang || 'Alapszint (A1-A2)'}`;
 
-  try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) return res.status(500).json({ error: 'Hiányzik a GEMINI_API_KEY a Vercelen' });
+  let lastError = 'Nem sikerült a generálás';
 
-    const domain = 'generativelanguage' + '.googleapis.com';
-    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'];
-    let lastError = 'Ismeretlen Google API hiba';
+  // 1. ELSŐDLEGES: GROQ AI
+  const groqKey = process.env.GROQ_API_KEY;
+  if (groqKey) {
+    try {
+      const gHost = 'api.groq' + '.com';
+      const gUrl = 'https://' + gHost + '/openai/v1/chat/completions';
+      const gRes = await fetch(gUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + groqKey
+        },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.5
+        })
+      });
+      const gData = await gRes.json();
+      const gText = gData?.choices?.[0]?.message?.content;
+      if (gRes.ok && gText) {
+        return res.status(200).json({ cv: gText });
+      }
+      lastError = gData?.error?.message || 'Groq hiba';
+    } catch (e) {
+      lastError = e.message;
+    }
+  }
 
-    for (let i = 0; i < models.length; i++) {
-      const fullUrl = 'https://' + domain + '/v1beta/models/' + models[i] + ':generateContent?key=' + apiKey;
+  // 2. TARTALÉK: GOOGLE GEMINI
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (geminiKey) {
+    try {
+      const domain = 'generativelanguage' + '.googleapis.com';
+      const fullUrl = 'https://' + domain + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + geminiKey;
       const response = await fetch(fullUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -43,18 +70,16 @@ Jelentkező adatai:
           contents: [{ parts: [{ text: prompt }] }]
         })
       });
-
       const data = await response.json();
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-
       if (response.ok && text) {
         return res.status(200).json({ cv: text });
       }
       lastError = data?.error?.message || lastError;
+    } catch (err) {
+      lastError = err.message;
     }
-
-    return res.status(500).json({ error: lastError });
-  } catch (err) {
-    return res.status(500).json({ error: 'Szerverhiba: ' + err.message });
   }
+
+  return res.status(500).json({ error: lastError });
 }
