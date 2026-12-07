@@ -31,25 +31,29 @@ Jelentkező adatai:
     if (!apiKey) return res.status(500).json({ error: 'Hiányzik a GEMINI_API_KEY a Vercelen' });
 
     const domain = 'generativelanguage' + '.googleapis.com';
-   const fullUrl = 'https://' + domain + '/v1beta/models/gemini-3.8-flash:generateContent?key=' + apiKey;
+    const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.8-flash'];
+    let lastError = 'Ismeretlen Google API hiba';
 
-    const response = await fetch(fullUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }]
-      })
-    });
+    for (let i = 0; i < models.length; i++) {
+      const fullUrl = 'https://' + domain + '/v1beta/models/' + models[i] + ':generateContent?key=' + apiKey;
+      const response = await fetch(fullUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        })
+      });
 
-    const data = await response.json();
-    if (!response.ok) {
-      return res.status(500).json({ error: data?.error?.message || 'Google API hiba' });
+      const data = await response.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+      if (response.ok && text) {
+        return res.status(200).json({ cv: text });
+      }
+      lastError = data?.error?.message || lastError;
     }
 
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return res.status(500).json({ error: 'Üres válasz érkezett az AI-tól' });
-
-    return res.status(200).json({ cv: text });
+    return res.status(500).json({ error: lastError });
   } catch (err) {
     return res.status(500).json({ error: 'Szerverhiba: ' + err.message });
   }
