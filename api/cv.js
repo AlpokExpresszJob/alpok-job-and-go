@@ -28,10 +28,12 @@ Jelentkező adatai:
 
   try {
     const apiKey = process.env.GEMINI_API_KEY;
-    const base = 'https://googleapis.com';
-    const url = base + 'gemini-2.5-flash:generateContent?key=' + apiKey;
+    if (!apiKey) return res.status(500).json({ error: 'Hiányzik a GEMINI_API_KEY a Vercelen' });
 
-    const response = await fetch(url, {
+    const domain = 'generativelanguage' + '.googleapis.com';
+    const fullUrl = 'https://' + domain + '/v1beta/models/gemini-2.0-flash:generateContent?key=' + apiKey;
+
+    const response = await fetch(fullUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -40,11 +42,15 @@ Jelentkező adatai:
     });
 
     const data = await response.json();
-    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!response.ok) {
+      return res.status(500).json({ error: data?.error?.message || 'Google API hiba' });
+    }
 
-    if (!text) return res.status(500).json({ error: 'Sikertelen AI generálás' });
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return res.status(500).json({ error: 'Üres válasz érkezett az AI-tól' });
+
     return res.status(200).json({ cv: text });
   } catch (err) {
-    return res.status(500).json({ error: 'Szerverhiba' });
+    return res.status(500).json({ error: 'Szerverhiba: ' + err.message });
   }
 }
