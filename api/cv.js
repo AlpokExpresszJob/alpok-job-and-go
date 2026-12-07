@@ -26,7 +26,7 @@ Jelentkező adatai:
 - Végzettség: ${edu || 'Szakmai / alapfokú végzettség'}
 - Német nyelvtudás: ${lang || 'Alapszint (A1-A2)'}`;
 
-  let lastError = 'Nem sikerült a generálás';
+  let lastError = '';
 
   // 1. ELSŐDLEGES: GROQ AI
   const groqKey = process.env.GROQ_API_KEY;
@@ -51,18 +51,20 @@ Jelentkező adatai:
       if (gRes.ok && gText) {
         return res.status(200).json({ cv: gText });
       }
-      lastError = gData?.error?.message || 'Groq hiba';
+      lastError = 'Groq hiba: ' + (gData?.error?.message || gRes.status);
     } catch (e) {
-      lastError = e.message;
+      lastError = 'Groq kapcsolat: ' + e.message;
     }
+  } else {
+    lastError = 'Nincs GROQ_API_KEY a Vercelen';
   }
 
-  // 2. TARTALÉK: GOOGLE GEMINI
+  // 2. TARTALÉK: GOOGLE GEMINI (gemini-3.5-flash-lite)
   const geminiKey = process.env.GEMINI_API_KEY;
   if (geminiKey) {
     try {
       const domain = 'generativelanguage' + '.googleapis.com';
-      const fullUrl = 'https://' + domain + '/v1beta/models/gemini-2.5-flash:generateContent?key=' + geminiKey;
+      const fullUrl = 'https://' + domain + '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + geminiKey;
       const response = await fetch(fullUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -75,9 +77,9 @@ Jelentkező adatai:
       if (response.ok && text) {
         return res.status(200).json({ cv: text });
       }
-      lastError = data?.error?.message || lastError;
+      lastError += ' | Google hiba: ' + (data?.error?.message || response.status);
     } catch (err) {
-      lastError = err.message;
+      lastError += ' | Google kapcsolat: ' + err.message;
     }
   }
 
